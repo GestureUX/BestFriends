@@ -33,30 +33,9 @@ jobs:
           tar -xjf "renpy-8.6.1-sdk.tar.bz2"
           SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-8.6.1-sdk*" | head -n 1)
           unzip -q "renpy-8.6.1-rapt.zip" -d "$SDK_DIR"
-          ls -la "$SDK_DIR"
-          ls -la "$SDK_DIR/rapt" || true
 
-      - name: Copy BestFriends project into SDK
-        run: |
-          SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-8.6.1-sdk*" | head -n 1)
-          rm -rf "$SDK_DIR/BestFriends"
-          cp -r "${{ github.workspace }}" "$SDK_DIR/BestFriends"
-          rm -rf "$SDK_DIR/BestFriends/.git" "$SDK_DIR/BestFriends/.github"
+          echo "=== rapt/android.py ==="
+          cat "$SDK_DIR/rapt/android.py" || true
 
-      - name: Build Android APK via RAPT
-        run: |
-          SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-8.6.1-sdk*" | head -n 1)
-          cd "$SDK_DIR"
-          chmod +x ./renpy.sh || true
-          # Attempt Android build/packaging for BestFriends
-          ./renpy.sh "$SDK_DIR/BestFriends" android
-          find /tmp/renpy-work -name "*.apk" -exec cp {} /tmp/renpy-work/ \;
-          ls -lh /tmp/renpy-work/*.apk || true
-
-      - name: Upload APK artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: BestFriends-APK
-          path: /tmp/renpy-work/*.apk
-          if-no-files-found: ignore
+          echo "=== android files in launcher ==="
+          find "$SDK_DIR/launcher" -maxdepth 3 -iname "*android*" || true
