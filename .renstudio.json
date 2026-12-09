@@ -1,0 +1,13 @@
+{
+  "name": "BestFriends",
+  "package": "com.renstudio.bestfriends",
+  "version": "1.0",
+  "versionCode": "1",
+  "debug": true,
+  "icon": "",
+  "sdk": "8.6.1",
+  "orientation": "landscape",
+  "splashStyle": "official",
+  "language": "en",
+  "dark": true
+}
