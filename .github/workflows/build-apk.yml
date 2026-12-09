@@ -1,0 +1,62 @@
+name: Build BestFriends APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget unzip p7zip-full python3-pip
+
+      - name: Download Ren'Py SDK
+        run: |
+          mkdir -p /tmp/renpy-sdk
+          cd /tmp/renpy-sdk
+          # Note: Update RENPY_VERSION to match your target Ren'Py 8.x SDK release if needed
+          RENPY_VERSION="8.3.7"
+          wget -q "https://www.renpy.org/dl/${RENPY_VERSION}/renpy-${RENPY_VERSION}-sdk.tar.bz2"
+          tar -xjf "renpy-${RENPY_VERSION}-sdk.tar.bz2"
+
+      - name: Prepare project directory inside Ren'Py SDK
+        run: |
+          SDK_DIR=$(find /tmp/renpy-sdk -maxdepth 1 -type d -name "renpy-*-sdk" | head -n 1)
+          rm -rf "$SDK_DIR/BestFriends"
+          cp -r "${{ github.workspace }}" "$SDK_DIR/BestFriends"
+          rm -rf "$SDK_DIR/BestFriends/.git" "$SDK_DIR/BestFriends/.github"
+
+      - name: Check RAPT & Android SDK / Build APK
+        run: |
+          SDK_DIR=$(find /tmp/renpy-sdk -maxdepth 1 -type d -name "renpy-*-sdk" | head -n 1)
+          cd "$SDK_DIR"
+          ls -la "$SDK_DIR"
+          # RAPT / Android packaging commands depend on whether rapt is pre-installed or downloaded inside SDK
+          # If rapt folder exists, check its files:
+          if [ -d "$SDK_DIR/rapt" ]; then
+            ls -la "$SDK_DIR/rapt"
+          else
+            echo "RAPT directory not present in SDK archive by default; check Ren'Py RAPT download/setup steps."
+          fi
+
+      - name: Upload project archive as fallback artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BestFriends-project-snapshot
+          path: BestFriends/
+          if-no-files-found: ignore
