@@ -14,49 +14,46 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Install dependencies
+      - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y wget unzip p7zip-full python3-pip
+          sudo apt-get install -y wget unzip p7zip-full bzip2 lib32stdc++6 lib32z1
 
-      - name: Download Ren'Py SDK
+      - name: Download Ren'Py SDK and RAPT
         run: |
-          mkdir -p /tmp/renpy-sdk
-          cd /tmp/renpy-sdk
-          # Note: Update RENPY_VERSION to match your target Ren'Py 8.x SDK release if needed
+          mkdir -p /tmp/renpy-work
+          cd /tmp/renpy-work
           RENPY_VERSION="8.3.7"
           wget -q "https://www.renpy.org/dl/${RENPY_VERSION}/renpy-${RENPY_VERSION}-sdk.tar.bz2"
+          wget -q "https://www.renpy.org/dl/${RENPY_VERSION}/renpy-${RENPY_VERSION}-rapt.tar.bz2"
           tar -xjf "renpy-${RENPY_VERSION}-sdk.tar.bz2"
+          SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-*-sdk" | head -n 1)
+          tar -xjf "renpy-${RENPY_VERSION}-rapt.tar.bz2" -C "$SDK_DIR"
 
-      - name: Prepare project directory inside Ren'Py SDK
+      - name: Copy BestFriends project into SDK
         run: |
-          SDK_DIR=$(find /tmp/renpy-sdk -maxdepth 1 -type d -name "renpy-*-sdk" | head -n 1)
+          SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-*-sdk" | head -n 1)
           rm -rf "$SDK_DIR/BestFriends"
           cp -r "${{ github.workspace }}" "$SDK_DIR/BestFriends"
           rm -rf "$SDK_DIR/BestFriends/.git" "$SDK_DIR/BestFriends/.github"
 
-      - name: Check RAPT & Android SDK / Build APK
+      - name: Install RAPT & Build Android APK
         run: |
-          SDK_DIR=$(find /tmp/renpy-sdk -maxdepth 1 -type d -name "renpy-*-sdk" | head -n 1)
+          SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-*-sdk" | head -n 1)
           cd "$SDK_DIR"
-          ls -la "$SDK_DIR"
-          # RAPT / Android packaging commands depend on whether rapt is pre-installed or downloaded inside SDK
-          # If rapt folder exists, check its files:
-          if [ -d "$SDK_DIR/rapt" ]; then
-            ls -la "$SDK_DIR/rapt"
-          else
-            echo "RAPT directory not present in SDK archive by default; check Ren'Py RAPT download/setup steps."
-          fi
+          # RAPT / Android SDK setup and build command
+          ./renpy.sh android_build.py --help || ./renpy.sh "$SDK_DIR/BestFriends" android
+          find "$SDK_DIR" -name "*.apk" -exec cp {} /tmp/renpy-work/ \;
+          ls -lh /tmp/renpy-work/*.apk || true
 
-      - name: Upload project archive as fallback artifact
-        if: always()
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BestFriends-project-snapshot
-          path: BestFriends/
+          name: BestFriends-APK
+          path: /tmp/renpy-work/*.apk
           if-no-files-found: ignore
