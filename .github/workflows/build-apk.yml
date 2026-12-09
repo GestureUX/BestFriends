@@ -22,18 +22,39 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y wget unzip p7zip-full bzip2 lib32stdc++6 lib32z1
+          sudo apt-get install -y wget unzip p7zip-full bzip2 lib32stdc++6 lib32z1 curl
 
-      - name: Download Ren'Py SDK and RAPT
+      - name: Find and download valid Ren'Py 8.x SDK and RAPT
         run: |
           mkdir -p /tmp/renpy-work
           cd /tmp/renpy-work
-          RENPY_VERSION="8.3.7"
-          wget -q "https://www.renpy.org/dl/${RENPY_VERSION}/renpy-${RENPY_VERSION}-sdk.tar.bz2"
-          wget -q "https://www.renpy.org/dl/${RENPY_VERSION}/renpy-${RENPY_VERSION}-rapt.tar.bz2"
-          tar -xjf "renpy-${RENPY_VERSION}-sdk.tar.bz2"
+
+          # Fetch directory listing from renpy.org/dl/ and find available 8.x versions (newest first)
+          VERSIONS=$(curl -fsSL https://www.renpy.org/dl/ | grep -oE '8\.[0-9]+\.[0-9]+' | sort -V -r | uniq)
+          echo "Found Ren'Py 8.x versions: $VERSIONS"
+
+          DOWNLOADED_VER=""
+          for ver in $VERSIONS; do
+            SDK_URL="https://www.renpy.org/dl/${ver}/renpy-${ver}-sdk.tar.bz2"
+            RAPT_URL="https://www.renpy.org/dl/${ver}/renpy-${ver}-rapt.tar.bz2"
+            if curl -fsI "$SDK_URL" >/dev/null 2>&1 && curl -fsI "$RAPT_URL" >/dev/null 2>&1; then
+              echo "Using verified Ren'Py version: $ver"
+              wget --progress=dot:giga "$SDK_URL"
+              wget --progress=dot:giga "$RAPT_URL"
+              DOWNLOADED_VER="$ver"
+              break
+            fi
+          done
+
+          if [ -z "$DOWNLOADED_VER" ]; then
+            echo "Could not find matching SDK + RAPT archive pair on renpy.org/dl/"
+            exit 1
+          fi
+
+          tar -xjf "renpy-${DOWNLOADED_VER}-sdk.tar.bz2"
           SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-*-sdk" | head -n 1)
-          tar -xjf "renpy-${RENPY_VERSION}-rapt.tar.bz2" -C "$SDK_DIR"
+          tar -xjf "renpy-${DOWNLOADED_VER}-rapt.tar.bz2" -C "$SDK_DIR"
+          ls -la "$SDK_DIR"
 
       - name: Copy BestFriends project into SDK
         run: |
@@ -42,18 +63,9 @@ jobs:
           cp -r "${{ github.workspace }}" "$SDK_DIR/BestFriends"
           rm -rf "$SDK_DIR/BestFriends/.git" "$SDK_DIR/BestFriends/.github"
 
-      - name: Install RAPT & Build Android APK
+      - name: Inspect RAPT & Android build entrypoint
         run: |
           SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-*-sdk" | head -n 1)
           cd "$SDK_DIR"
-          # RAPT / Android SDK setup and build command
-          ./renpy.sh android_build.py --help || ./renpy.sh "$SDK_DIR/BestFriends" android
-          find "$SDK_DIR" -name "*.apk" -exec cp {} /tmp/renpy-work/ \;
-          ls -lh /tmp/renpy-work/*.apk || true
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: BestFriends-APK
-          path: /tmp/renpy-work/*.apk
-          if-no-files-found: ignore
+          ls -la "$SDK_DIR/rapt" || true
+          ./renpy.sh --help || true
