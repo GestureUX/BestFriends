@@ -34,8 +34,27 @@ jobs:
           SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-8.6.1-sdk*" | head -n 1)
           unzip -q "renpy-8.6.1-rapt.zip" -d "$SDK_DIR"
 
-          echo "=== rapt/buildlib files ==="
-          ls -la "$SDK_DIR/rapt/buildlib" || true
+      - name: Copy BestFriends project into SDK
+        run: |
+          SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-8.6.1-sdk*" | head -n 1)
+          rm -rf "$SDK_DIR/BestFriends"
+          cp -r "${{ github.workspace }}" "$SDK_DIR/BestFriends"
+          rm -rf "$SDK_DIR/BestFriends/.git" "$SDK_DIR/BestFriends/.github"
 
-          echo "=== build/apk references in launcher/game/android.rpy ==="
-          grep -n -E "def |label |apk|build|install_sdk|parse_args" "$SDK_DIR/launcher/game/android.rpy" | head -n 120 || true
+      - name: Build Android APK via launcher android_build command
+        run: |
+          SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-8.6.1-sdk*" | head -n 1)
+          cd "$SDK_DIR"
+          chmod +x ./renpy.sh || true
+          ./renpy.sh "$SDK_DIR/launcher" android_build "$SDK_DIR/BestFriends"
+          mkdir -p /tmp/apk-out
+          find "$SDK_DIR" /tmp/renpy-work -name "*.apk" -exec cp -v {} /tmp/apk-out/ \;
+          ls -lh /tmp/apk-out/ || true
+
+      - name: Upload APK artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BestFriends-APK
+          path: /tmp/apk-out/*.apk
+          if-no-files-found: ignore
