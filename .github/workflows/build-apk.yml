@@ -34,8 +34,8 @@ jobs:
           SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-8.6.1-sdk*" | head -n 1)
           unzip -q "renpy-8.6.1-rapt.zip" -d "$SDK_DIR"
 
-          echo "=== rapt/android.py ==="
-          cat "$SDK_DIR/rapt/android.py" || true
+          echo "=== rapt/buildlib files ==="
+          ls -la "$SDK_DIR/rapt/buildlib" || true
 
-          echo "=== android files in launcher ==="
-          find "$SDK_DIR/launcher" -maxdepth 3 -iname "*android*" || true
+          echo "=== build/apk references in launcher/game/android.rpy ==="
+          grep -n -E "def |label |apk|build|install_sdk|parse_args" "$SDK_DIR/launcher/game/android.rpy" | head -n 120 || true
