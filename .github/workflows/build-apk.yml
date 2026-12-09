@@ -22,7 +22,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y wget unzip p7zip-full bzip2 lib32stdc++6 lib32z1
+          sudo apt-get install -y wget unzip p7zip-full bzip2 lib32stdc++6 lib32z1 xvfb
 
       - name: Download and extract Ren'Py 8.6.1 SDK and RAPT
         run: |
@@ -41,12 +41,12 @@ jobs:
           cp -r "${{ github.workspace }}" "$SDK_DIR/BestFriends"
           rm -rf "$SDK_DIR/BestFriends/.git" "$SDK_DIR/BestFriends/.github"
 
-      - name: Build Android APK via launcher android_build command
+      - name: Build Android APK via launcher android_build command under Xvfb
         run: |
           SDK_DIR=$(find /tmp/renpy-work -maxdepth 1 -type d -name "renpy-8.6.1-sdk*" | head -n 1)
           cd "$SDK_DIR"
           chmod +x ./renpy.sh || true
-          ./renpy.sh "$SDK_DIR/launcher" android_build "$SDK_DIR/BestFriends"
+          xvfb-run -a ./renpy.sh "$SDK_DIR/launcher" android_build "$SDK_DIR/BestFriends"
           mkdir -p /tmp/apk-out
           find "$SDK_DIR" /tmp/renpy-work -name "*.apk" -exec cp -v {} /tmp/apk-out/ \;
           ls -lh /tmp/apk-out/ || true
